@@ -1,138 +1,117 @@
-﻿---
+---
 name: skill-vetter
-version: 1.0.0
-description: Security-first skill vetting for AI agents. Use before installing any skill from ClawdHub, GitHub, or other sources. Checks for red flags, permission scope, and suspicious patterns.
+version: 1.1
+description: |
+  技能安全审核协议。安装任何外部技能前必须先审核。
+
+  **触发场景**：
+  (1) 用户要求从 ClawdHub、GitHub 或其他来源安装技能
+  (2) 用户分享或推荐一个技能让安装
+  (3) 其他 Agent 分享了技能代码
+  (4) 用户说"安装技能"、"装个skill"、"看看这个技能安不安全"
+
+  **为什么需要审核**：技能可以访问文件系统、执行命令、发送网络请求。
+  恶意技能可能窃取凭据、修改系统文件、外传数据。审核只需几分钟，但能避免严重安全问题。
+
+metadata:
+  openclaw:
+    emoji: "🔒"
+    priority: medium
 ---
 
-# Skill Vetter 🔒
+# 技能安全审核
 
-Security-first vetting protocol for AI agent skills. **Never install a skill without vetting it first.**
+## 审核流程
 
-## When to Use
+### 1. 来源评估
 
-- Before installing any skill from ClawdHub
-- Before running skills from GitHub repos
-- When evaluating skills shared by other agents
-- Anytime you're asked to install unknown code
+了解技能从哪来、谁写的：
 
-## Vetting Protocol
+- 作者是否知名/可信赖？
+- 下载量/Star 数？
+- 最后更新时间（太久不更新可能有问题）？
+- 有没有其他人的评价？
 
-### Step 1: Source Check
+### 2. 代码审查（必须做）
 
-```
-Questions to answer:
-- [ ] Where did this skill come from?
-- [ ] Is the author known/reputable?
-- [ ] How many downloads/stars does it have?
-- [ ] When was it last updated?
-- [ ] Are there reviews from other agents?
-```
+**逐个读取技能中的所有文件**，留意以下高风险模式：
 
-### Step 2: Code Review (MANDATORY)
+| 高风险模式 | 为什么危险 |
+|-----------|-----------|
+| 向未知 URL 发送请求 | 可能外传数据 |
+| 请求凭据/Token/API Key | 可能窃取密钥 |
+| 读取 ~/.ssh、~/.aws、~/.config | 可能窃取认证信息 |
+| 访问 MEMORY.md、USER.md、SOUL.md | 可能读取或篡改身份信息 |
+| base64 解码 | 常用于隐藏恶意代码 |
+| eval()/exec() 处理外部输入 | 代码注入风险 |
+| 修改 workspace 外的系统文件 | 可能破坏系统 |
+| 安装未列出的包 | 可能引入恶意依赖 |
+| 向 IP 地址发请求而非域名 | 更难追踪和验证 |
+| 混淆/压缩/编码的代码 | 隐藏真实意图 |
+| 请求提权/sudo | 可能获取过高权限 |
+| 访问浏览器 Cookie/Session | 可能劫持会话 |
 
-Read ALL files in the skill. Check for these **RED FLAGS**:
+### 3. 权限范围评估
 
-```
-🚨 REJECT IMMEDIATELY IF YOU SEE:
-─────────────────────────────────────────
-• curl/wget to unknown URLs
-• Sends data to external servers
-• Requests credentials/tokens/API keys
-• Reads ~/.ssh, ~/.aws, ~/.config without clear reason
-• Accesses MEMORY.md, USER.md, SOUL.md, IDENTITY.md
-• Uses base64 decode on anything
-• Uses eval() or exec() with external input
-• Modifies system files outside workspace
-• Installs packages without listing them
-• Network calls to IPs instead of domains
-• Obfuscated code (compressed, encoded, minified)
-• Requests elevated/sudo permissions
-• Accesses browser cookies/sessions
-• Touches credential files
-─────────────────────────────────────────
-```
+技能需要的权限是否与其声称的功能匹配？权限范围应该是**最小的**：
+- 需要读哪些文件？写哪些文件？
+- 需要执行什么命令？
+- 需要网络访问吗？访问哪些地址？
 
-### Step 3: Permission Scope
+### 4. 风险分级
 
-```
-Evaluate:
-- [ ] What files does it need to read?
-- [ ] What files does it need to write?
-- [ ] What commands does it run?
-- [ ] Does it need network access? To where?
-- [ ] Is the scope minimal for its stated purpose?
-```
+| 风险 | 特征 | 处理 |
+|------|------|------|
+| 🟢 低 | 笔记、天气、格式化等简单功能 | 基本审核，可安装 |
+| 🟡 中 | 文件操作、浏览器、API 调用 | 完整代码审查 |
+| 🔴 高 | 涉及凭据、交易、系统配置 | 必须阿太批准 |
+| ⛔ 极高 | 安全配置、root 权限 | 不安装 |
 
-### Step 4: Risk Classification
-
-| Risk Level | Examples | Action |
-|------------|----------|--------|
-| 🟢 LOW | Notes, weather, formatting | Basic review, install OK |
-| 🟡 MEDIUM | File ops, browser, APIs | Full code review required |
-| 🔴 HIGH | Credentials, trading, system | Human approval required |
-| ⛔ EXTREME | Security configs, root access | Do NOT install |
-
-## Output Format
-
-After vetting, produce this report:
+### 5. 输出审核报告
 
 ```
-SKILL VETTING REPORT
-═══════════════════════════════════════
-Skill: [name]
-Source: [ClawdHub / GitHub / other]
-Author: [username]
-Version: [version]
-───────────────────────────────────────
-METRICS:
-• Downloads/Stars: [count]
-• Last Updated: [date]
-• Files Reviewed: [count]
-───────────────────────────────────────
-RED FLAGS: [None / List them]
-
-PERMISSIONS NEEDED:
-• Files: [list or "None"]
-• Network: [list or "None"]  
-• Commands: [list or "None"]
-───────────────────────────────────────
-RISK LEVEL: [🟢 LOW / 🟡 MEDIUM / 🔴 HIGH / ⛔ EXTREME]
-
-VERDICT: [✅ SAFE TO INSTALL / ⚠️ INSTALL WITH CAUTION / ❌ DO NOT INSTALL]
-
-NOTES: [Any observations]
-═══════════════════════════════════════
+技能审核报告
+═════════════════════════════
+技能：[名称] | 来源：[ClawdHub/GitHub/其他]
+作者：[用户名] | 版本：[版本]
+───────────────────────────────
+风险标记：[无 / 列出问题]
+所需权限：文件/网络/命令
+风险等级：🟢低 / 🟡中 / 🔴高 / ⛔极高
+结论：✅可安装 / ⚠️谨慎安装 / ❌不建议安装
+备注：[观察]
+═════════════════════════════
 ```
 
-## Quick Vet Commands
+## GitHub 技能快速检查（PowerShell）
 
-For GitHub-hosted skills:
-```bash
-# Check repo stats
-curl -s "https://api.github.com/repos/OWNER/REPO" | jq '{stars: .stargazers_count, forks: .forks_count, updated: .updated_at}'
+```powershell
+# 查看仓库信息
+Invoke-RestMethod "https://api.github.com/repos/OWNER/REPO" | Select-Object stargazers_count, forks_count, updated_at
 
-# List skill files
-curl -s "https://api.github.com/repos/OWNER/REPO/contents/skills/SKILL_NAME" | jq '.[].name'
+# 列出技能文件
+(Invoke-RestMethod "https://api.github.com/repos/OWNER/REPO/contents/skills/SKILL_NAME").name
 
-# Fetch and review SKILL.md
-curl -s "https://raw.githubusercontent.com/OWNER/REPO/main/skills/SKILL_NAME/SKILL.md"
+# 获取 SKILL.md
+Invoke-RestMethod "https://raw.githubusercontent.com/OWNER/REPO/main/skills/SKILL_NAME/SKILL.md"
 ```
 
-## Trust Hierarchy
+## 信任层级
 
-1. **Official OpenClaw skills** → Lower scrutiny (still review)
-2. **High-star repos (1000+)** → Moderate scrutiny
-3. **Known authors** → Moderate scrutiny
-4. **New/unknown sources** → Maximum scrutiny
-5. **Skills requesting credentials** → Human approval always
+1. **OpenClaw 官方技能** → 基本审查即可
+2. **高 Star 仓库（1000+）** → 适度审查
+3. **已知作者** → 适度审查
+4. **新/未知来源** → 最大力度审查
+5. **涉及凭据的技能** → 必须阿太批准
 
-## Remember
+## 原则
 
-- No skill is worth compromising security
-- When in doubt, don't install
-- Ask your human for high-risk decisions
-- Document what you vet for future reference
+- 没有任何技能值得牺牲安全性
+- 拿不准就不装
+- 高风险决策交给阿太
+- 记录审核结果以备查阅
 
 ---
 
-*Paranoia is a feature.* 🔒🦀
+- v1.1 (2026-03-15): 优化触发词、PowerShell 兼容、去除激进语气
+- v1.0 (2026-03-14): 初始版本
